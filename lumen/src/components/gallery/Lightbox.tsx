@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BagIcon, ChevronIcon, CloseIcon, DownloadIcon, HeartIcon } from "@/components/Icons";
 import { FEATURES } from "@/lib/config";
 import type { GalleryPhoto } from "./ClientGallery";
+import { useUrls } from "./urls";
 
 const BUY_LABEL = FEATURES.prints ? "Buy or order prints" : "Buy download";
 
@@ -29,6 +30,7 @@ export function Lightbox({
   /** True while a dialog sits on top, so its keys don't move the lightbox. */
   paused?: boolean;
 }) {
+  const { img } = useUrls();
   const photo = photos[index]!;
   const fav = favorites.has(photo.id);
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function Lightbox({
   useEffect(() => {
     for (const i of [index + 1, index - 1]) {
       const p = photos[(i + photos.length) % photos.length];
-      if (p) new Image().src = `/api/img/${p.id}/preview`;
+      if (p) new Image().src = img(p.id, "preview");
     }
   }, [index, photos]);
 
@@ -99,7 +101,7 @@ export function Lightbox({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           key={photo.id}
-          src={`/api/img/${photo.id}/preview`}
+          src={img(photo.id, "preview")}
           alt={photo.filename}
           onLoad={() => setLoaded(photo.id)}
           onContextMenu={(e) => e.preventDefault()}

@@ -78,6 +78,8 @@ export default async function GalleryPage({ params }: Props) {
     photos,
     favoriteIds: favorites.map((f) => f.photoId),
     products,
+    urls: { api: `/api/g/${gallery.slug}`, img: "/api/img" },
+    guest: null,
     previewMode: isOwner && (!gallery.published || !!gallery.pin),
     unpublishedPreview: isOwner && !gallery.published,
   };

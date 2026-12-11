@@ -15,6 +15,8 @@ export type GalleryFormValues = {
   downloadPolicy: "NONE" | "WEB" | "FULL" | "PAID";
   downloadPrice: number; // cents
   watermark: boolean;
+  faceSearch: boolean;
+  guestAccess: "MATCHES_ONLY" | "FULL_GALLERY";
 };
 
 export const EMPTY_GALLERY: GalleryFormValues = {
@@ -27,6 +29,8 @@ export const EMPTY_GALLERY: GalleryFormValues = {
   downloadPolicy: "WEB",
   downloadPrice: 500,
   watermark: true,
+  faceSearch: false,
+  guestAccess: "MATCHES_ONLY",
 };
 
 export function GalleryForm({
@@ -53,6 +57,10 @@ export function GalleryForm({
     setError(null);
     const cents = Math.round(parseFloat(price || "0") * 100);
     if (!Number.isFinite(cents) || cents < 0) return setError("Enter a valid download price.");
+    if (galleryId && initial.faceSearch && !v.faceSearch) {
+      const ok = confirm("Turn off guest face search?\n\nThis permanently deletes every guest's face template and private link for this gallery, and the QR code stops working.");
+      if (!ok) return;
+    }
     setBusy(true);
     const body = { ...v, downloadPrice: cents, pin: v.pin.trim() || null, expiresAt: v.expiresAt || null };
     try {
@@ -119,6 +127,22 @@ export function GalleryForm({
       <div className="flex flex-wrap gap-x-8 gap-y-3 pt-1">
         <Toggle checked={v.watermark} onChange={(c) => set("watermark", c)} label="Watermark previews" />
         <Toggle checked={v.published} onChange={(c) => set("published", c)} label="Published (link is live)" />
+      </div>
+
+      <div className="rounded-xl border border-line bg-paper p-4">
+        <Toggle checked={v.faceSearch} onChange={(c) => set("faceSearch", c)} label="Guest face search (QR code)" />
+        <p className="mt-2 text-xs leading-relaxed text-ink-mute">
+          Event guests scan a QR code, take a selfie, and get a private link to the photos they appear in. Works without the gallery PIN.
+        </p>
+        {v.faceSearch && (
+          <div className="mt-4 max-w-sm">
+            <label className="label" htmlFor="g-guest">What guests see</label>
+            <select id="g-guest" className="input" value={v.guestAccess} onChange={(e) => set("guestAccess", e.target.value as GalleryFormValues["guestAccess"])}>
+              <option value="MATCHES_ONLY">Only photos they appear in</option>
+              <option value="FULL_GALLERY">Their photos first, plus the full gallery</option>
+            </select>
+          </div>
+        )}
       </div>
 
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}

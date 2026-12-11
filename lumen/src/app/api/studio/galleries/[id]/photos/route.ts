@@ -2,6 +2,7 @@ import { requireStudioApi } from "@/lib/auth";
 import { UPLOAD_MAX_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { HttpError, cleanFilename, handle, json } from "@/lib/http";
+import { kickFaceWorker } from "@/lib/faces/worker";
 import { processUpload, storePhoto } from "@/lib/images";
 import { keys, storage } from "@/lib/storage";
 
@@ -13,7 +14,7 @@ type Ctx = { params: { id: string } };
 /** One file per request (the uploader runs three of these in parallel). */
 export const POST = handle(async (req: Request, { params }: Ctx) => {
   const studioId = await requireStudioApi();
-  const gallery = await db.gallery.findFirst({ where: { id: params.id, studioId }, select: { id: true, coverPhotoId: true } });
+  const gallery = await db.gallery.findFirst({ where: { id: params.id, studioId }, select: { id: true, coverPhotoId: true, faceSearch: true } });
   if (!gallery) throw new HttpError(404, "Gallery not found.");
 
   const declared = Number(req.headers.get("content-length") ?? 0);
@@ -51,6 +52,8 @@ export const POST = handle(async (req: Request, { params }: Ctx) => {
       height: processed.height,
       sizeBytes: original.length,
       position,
+      // Queued only after the files are stored (see below), so the face
+      // worker never picks up a photo whose preview isn't there yet.
     },
   });
   try {
@@ -59,6 +62,10 @@ export const POST = handle(async (req: Request, { params }: Ctx) => {
     await db.photo.delete({ where: { id: photo.id } }).catch(() => {});
     await storage().deletePrefix(keys.photoPrefix(gallery.id, photo.id)).catch(() => {});
     throw e;
+  }
+  if (gallery.faceSearch) {
+    await db.photo.update({ where: { id: photo.id }, data: { faceStatus: "PENDING", faceAt: new Date() } });
+    kickFaceWorker();
   }
   if (!gallery.coverPhotoId) {
     await db.gallery.updateMany({ where: { id: gallery.id, coverPhotoId: null }, data: { coverPhotoId: photo.id } });

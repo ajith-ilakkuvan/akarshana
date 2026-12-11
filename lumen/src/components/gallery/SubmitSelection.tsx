@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { CloseIcon } from "@/components/Icons";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
+import { useUrls } from "./urls";
 
-export function SubmitSelection({ slug, count, onClose }: { slug: string; count: number; onClose: () => void }) {
+export function SubmitSelection({ count, onClose }: { count: number; onClose: () => void }) {
+  const { api: apiBase } = useUrls();
   const toast = useToast();
   const [v, setV] = useState({ name: "", email: "", message: "" });
   const [busy, setBusy] = useState(false);
@@ -41,7 +43,7 @@ export function SubmitSelection({ slug, count, onClose }: { slug: string; count:
               setBusy(true);
               setError(null);
               try {
-                await api(`/api/g/${slug}/submit`, { body: v });
+                await api(`${apiBase}/submit`, { body: v });
                 setSent(true);
                 toast("Selection sent to the studio", "success");
               } catch (err) {

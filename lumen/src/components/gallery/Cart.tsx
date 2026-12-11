@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { FEATURES } from "@/lib/config";
 import { formatMoney } from "@/lib/money";
 import type { GalleryPhoto, Product } from "./ClientGallery";
+import { useUrls } from "./urls";
 
 export type CartItem = { photoId: string; kind: "DOWNLOAD" | "PRINT"; productId?: string; quantity: number };
 
@@ -56,7 +57,6 @@ export function useCart(slug: string) {
 export type CartApi = ReturnType<typeof useCart>;
 
 export function CartDrawer({
-  slug,
   cart,
   photoById,
   products,
@@ -64,7 +64,6 @@ export function CartDrawer({
   currency,
   onClose,
 }: {
-  slug: string;
   cart: CartApi;
   photoById: Map<string, GalleryPhoto>;
   products: Product[];
@@ -73,6 +72,7 @@ export function CartDrawer({
   onClose: () => void;
 }) {
   const toast = useToast();
+  const urls = useUrls();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,7 +102,7 @@ export function CartDrawer({
     setError(null);
     setBusy(true);
     try {
-      const res = await api<{ url: string }>(`/api/g/${slug}/checkout`, {
+      const res = await api<{ url: string }>(`${urls.api}/checkout`, {
         body: { name, email, items: lines.map((l) => l.item) },
       });
       cart.clear();
@@ -138,7 +138,7 @@ export function CartDrawer({
               {lines.map(({ item, photo, label, unit }) => (
                 <li key={`${item.kind}${item.photoId}${item.productId}`} className="flex gap-4 py-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/img/${photo.id}/thumb`} alt="" className="h-16 w-16 shrink-0 rounded object-cover" />
+                  <img src={urls.img(photo.id, "thumb")} alt="" className="h-16 w-16 shrink-0 rounded object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{label}</p>
                     <p className="truncate text-xs text-ink-mute">{photo.filename}</p>

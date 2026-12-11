@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { FEATURES } from "@/lib/config";
 import { formatBytes, formatDate, plural, POLICY_LABEL } from "@/lib/format";
 import { GalleryForm, type GalleryFormValues } from "./GalleryForm";
+import { GuestsTab, type GuestsData } from "./GuestsTab";
 import { OrdersList, type OrderRow } from "./OrdersList";
 import { Uploader } from "./Uploader";
 
@@ -25,9 +26,10 @@ export type ManagerData = {
   favoriteVisitors: number;
   submissions: { id: string; name: string; email: string; message: string; photoIds: string[]; createdAt: string }[];
   orders: OrderRow[];
+  guests: GuestsData;
 };
 
-type Tab = "photos" | "settings" | "favorites" | "submissions" | "orders";
+type Tab = "photos" | "settings" | "guests" | "favorites" | "submissions" | "orders";
 
 export function GalleryManager({ data }: { data: ManagerData }) {
   const { gallery, photos } = data;
@@ -38,6 +40,7 @@ export function GalleryManager({ data }: { data: ManagerData }) {
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "photos", label: "Photos", count: photos.length },
     { id: "settings", label: "Settings" },
+    { id: "guests", label: "Guests", count: data.guests.list.length },
     { id: "favorites", label: "Favorites", count: favCount },
     { id: "submissions", label: "Selections", count: data.submissions.length },
     { id: "orders", label: "Orders", count: openOrders || data.orders.length },
@@ -59,6 +62,7 @@ export function GalleryManager({ data }: { data: ManagerData }) {
             {gallery.pin && <span className="badge bg-paper-deep text-ink-soft">PIN {gallery.pin}</span>}
             <span className="badge bg-paper-deep text-ink-soft">{POLICY_LABEL[gallery.downloadPolicy]}</span>
             {gallery.watermark && <span className="badge bg-paper-deep text-ink-soft">Watermarked</span>}
+            {gallery.faceSearch && <span className="badge bg-accent-soft text-accent-deep">Face search</span>}
           </div>
           <h1 className="mt-3 font-serif text-4xl tracking-tight">{gallery.title}</h1>
           <p className="mt-1 text-sm text-ink-soft">
@@ -88,6 +92,7 @@ export function GalleryManager({ data }: { data: ManagerData }) {
       <div className="pt-8">
         {tab === "photos" && <PhotosTab data={data} />}
         {tab === "settings" && <SettingsTab data={data} />}
+        {tab === "guests" && <GuestsTab data={data} onSettings={() => setTab("settings")} />}
         {tab === "favorites" && <FavoritesTab data={data} />}
         {tab === "submissions" && <SubmissionsTab data={data} />}
         {tab === "orders" && <OrdersList orders={data.orders} />}
@@ -240,6 +245,8 @@ function SettingsTab({ data }: { data: ManagerData }) {
     downloadPolicy: gallery.downloadPolicy,
     downloadPrice: gallery.downloadPrice,
     watermark: gallery.watermark,
+    faceSearch: gallery.faceSearch,
+    guestAccess: gallery.guestAccess,
   };
 
   return (

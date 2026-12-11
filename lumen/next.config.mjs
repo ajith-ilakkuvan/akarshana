@@ -7,7 +7,7 @@ const nextConfig = {
   images: { unoptimized: true },
   experimental: {
     instrumentationHook: true,
-    serverComponentsExternalPackages: ["sharp", "@prisma/client", "bcryptjs", "archiver"],
+    serverComponentsExternalPackages: ["sharp", "@prisma/client", "bcryptjs", "archiver", "@tensorflow/tfjs-node", "@vladmandic/face-api"],
   },
   async headers() {
     return [

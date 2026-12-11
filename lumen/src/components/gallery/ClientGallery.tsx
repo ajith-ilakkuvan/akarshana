@@ -4,16 +4,17 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BagIcon, DownloadIcon, HeartIcon } from "@/components/Icons";
 import { useToast } from "@/components/Toast";
-import { FEATURES } from "@/lib/config";
-
-const BUY_LABEL = FEATURES.prints ? "Buy or order prints" : "Buy download";
 import { api } from "@/lib/api";
+import { FEATURES } from "@/lib/config";
 import { formatDate } from "@/lib/format";
 import { CartDrawer, useCart, type CartItem } from "./Cart";
 import { BuyPanel } from "./BuyPanel";
 import { justify } from "./justify";
 import { Lightbox } from "./Lightbox";
 import { SubmitSelection } from "./SubmitSelection";
+import { UrlsProvider, useUrls, type GalleryUrls } from "./urls";
+
+const BUY_LABEL = FEATURES.prints ? "Buy or order prints" : "Buy download";
 
 export type GalleryPhoto = { id: string; filename: string; width: number; height: number };
 export type Product = { id: string; name: string; priceCents: number };
@@ -33,24 +34,53 @@ export type ClientGalleryData = {
   products: Product[];
   previewMode: boolean;
   unpublishedPreview: boolean;
+  urls: GalleryUrls;
+  /** Set when viewed through a guest's face-search link. */
+  guest: null | {
+    token: string;
+    name: string;
+    hasEmail: boolean;
+    matchIds: string[];
+    /** Guest may browse every photo, not only their matches. */
+    fullGallery: boolean;
+    retakeHref: string | null;
+  };
 };
 
+type Filter = "mine" | "all" | "favorites";
+
 export function ClientGallery({ data }: { data: ClientGalleryData }) {
+  return (
+    <UrlsProvider value={data.urls}>
+      <GalleryView data={data} />
+    </UrlsProvider>
+  );
+}
+
+function GalleryView({ data }: { data: ClientGalleryData }) {
   const toast = useToast();
+  const { api: apiBase } = useUrls();
+  const guest = data.guest;
   const params = useSearchParams();
   const [favorites, setFavorites] = useState(() => new Set(data.favoriteIds));
-  const [filter, setFilter] = useState<"all" | "favorites">("all");
+  const [filter, setFilter] = useState<Filter>(guest ? "mine" : "all");
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [buyFor, setBuyFor] = useState<GalleryPhoto | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
-  const cart = useCart(data.slug);
+  const cart = useCart(guest ? `guest:${guest.token}` : data.slug);
+  const matchSet = useMemo(() => new Set(guest?.matchIds ?? []), [guest]);
 
   const freeDownload = data.downloadPolicy === "WEB" || data.downloadPolicy === "FULL";
   const canBuy = data.downloadPolicy === "PAID" || data.products.length > 0;
   const visible = useMemo(
-    () => (filter === "favorites" ? data.photos.filter((p) => favorites.has(p.id)) : data.photos),
-    [filter, favorites, data.photos],
+    () =>
+      filter === "favorites"
+        ? data.photos.filter((p) => favorites.has(p.id))
+        : filter === "mine"
+          ? data.photos.filter((p) => matchSet.has(p.id))
+          : data.photos,
+    [filter, favorites, data.photos, matchSet],
   );
 
   useEffect(() => {
@@ -67,7 +97,7 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
         return n;
       });
       try {
-        const res = await api<{ favorited: boolean }>(`/api/g/${data.slug}/favorites`, { body: { photoId } });
+        const res = await api<{ favorited: boolean }>(`${apiBase}/favorites`, { body: { photoId } });
         setFavorites((s) => {
           const n = new Set(s);
           if (res.favorited) n.add(photoId);
@@ -84,7 +114,7 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
         toast((e as Error).message, "error");
       }
     },
-    [favorites, data.slug, toast],
+    [favorites, apiBase, toast],
   );
 
   const addToCart = (items: CartItem[]) => {
@@ -112,14 +142,21 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
         </div>
       )}
 
-      <Hero data={data} cover={cover} count={data.photos.length} />
+      <Hero data={data} cover={cover} count={data.photos.length} matches={guest ? matchSet.size : null} />
 
       <div className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-4 py-3 sm:px-8">
           <div className="flex rounded-full bg-paper-deep p-1 text-sm" role="tablist">
-            <button role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")} className={`rounded-full px-4 py-1.5 transition ${filter === "all" ? "bg-white shadow-sm" : "text-ink-soft"}`}>
-              All <span className="text-ink-mute">{data.photos.length}</span>
-            </button>
+            {guest && (
+              <button role="tab" aria-selected={filter === "mine"} onClick={() => setFilter("mine")} className={`rounded-full px-4 py-1.5 transition ${filter === "mine" ? "bg-white shadow-sm" : "text-ink-soft"}`}>
+                Your photos <span className="text-ink-mute">{matchSet.size}</span>
+              </button>
+            )}
+            {(!guest || guest.fullGallery) && (
+              <button role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")} className={`rounded-full px-4 py-1.5 transition ${filter === "all" ? "bg-white shadow-sm" : "text-ink-soft"}`}>
+                All <span className="text-ink-mute">{data.photos.length}</span>
+              </button>
+            )}
             <button role="tab" aria-selected={filter === "favorites"} onClick={() => setFilter("favorites")} className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 transition ${filter === "favorites" ? "bg-white shadow-sm" : "text-ink-soft"}`}>
               <HeartIcon className="h-3.5 w-3.5 text-accent" filled={favorites.size > 0} /> Favorites <span className="text-ink-mute">{favorites.size}</span>
             </button>
@@ -129,10 +166,10 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
             {favorites.size > 0 && (
               <button className="btn-ghost btn-sm" onClick={() => setSubmitOpen(true)}>Send selection</button>
             )}
-            {freeDownload && data.photos.length > 0 && (
+            {freeDownload && visible.length > 0 && (
               <a
                 className="btn-ghost btn-sm"
-                href={`/api/g/${data.slug}/zip?scope=${filter === "favorites" ? "favorites" : "all"}`}
+                href={`${apiBase}/zip?scope=${filter === "favorites" ? "favorites" : filter === "mine" ? "mine" : "all"}`}
                 onClick={(e) => {
                   if (filter === "favorites" && favorites.size === 0) {
                     e.preventDefault();
@@ -140,7 +177,7 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
                   } else toast("Preparing your download…");
                 }}
               >
-                <DownloadIcon className="h-4 w-4" /> {filter === "favorites" ? "Download favorites" : "Download all"}
+                <DownloadIcon className="h-4 w-4" /> {filter === "favorites" ? "Download favorites" : filter === "mine" ? "Download your photos" : "Download all"}
               </a>
             )}
             {canBuy && (
@@ -155,6 +192,8 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
       <main id="photos" className="mx-auto max-w-[1600px] px-2 py-6 sm:px-8 sm:py-10">
         {data.photos.length === 0 ? (
           <Empty title="Photos are on their way" body="Your photographer hasn't added any photos yet. Check back soon." />
+        ) : visible.length === 0 && filter === "mine" && guest ? (
+          <NoMatches hasEmail={guest.hasEmail} retakeHref={guest.retakeHref} canBrowse={guest.fullGallery} onBrowse={() => setFilter("all")} />
         ) : visible.length === 0 ? (
           <Empty title="No favorites yet" body="Tap the heart on any photo to save it here, then send your selection to the studio." />
         ) : (
@@ -164,7 +203,7 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
             onOpen={(i) => setLightbox(i)}
             onFavorite={toggleFavorite}
             onBuy={canBuy ? setBuyFor : undefined}
-            downloadHref={freeDownload ? (p) => `/api/g/${data.slug}/download/${p.id}` : undefined}
+            downloadHref={freeDownload ? (p) => `${apiBase}/download/${p.id}` : undefined}
           />
         )}
         {policyNote && data.photos.length > 0 && <p className="mt-10 text-center text-xs text-ink-mute">{policyNote}</p>}
@@ -173,6 +212,7 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
       <footer className="border-t border-line py-10 text-center">
         <p className="font-serif text-lg">{data.studioName}</p>
         {data.expiresAt && <p className="mt-1 text-xs text-ink-mute">Available until {formatDate(data.expiresAt)}</p>}
+        {guest && <ForgetMe token={guest.token} />}
       </footer>
 
       {lightbox !== null && visible[lightbox] && (
@@ -184,7 +224,7 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
           favorites={favorites}
           onFavorite={toggleFavorite}
           onBuy={canBuy ? (p) => setBuyFor(p) : undefined}
-          downloadHref={freeDownload ? (p) => `/api/g/${data.slug}/download/${p.id}` : undefined}
+          downloadHref={freeDownload ? (p) => `${apiBase}/download/${p.id}` : undefined}
           paused={!!buyFor || cartOpen || submitOpen}
         />
       )}
@@ -201,7 +241,6 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
       )}
       {cartOpen && (
         <CartDrawer
-          slug={data.slug}
           cart={cart}
           photoById={photoById}
           products={data.products}
@@ -210,19 +249,20 @@ export function ClientGallery({ data }: { data: ClientGalleryData }) {
           onClose={() => setCartOpen(false)}
         />
       )}
-      {submitOpen && <SubmitSelection slug={data.slug} count={favorites.size} onClose={() => setSubmitOpen(false)} />}
+      {submitOpen && <SubmitSelection count={favorites.size} onClose={() => setSubmitOpen(false)} />}
     </div>
   );
 }
 
-function Hero({ data, cover, count }: { data: ClientGalleryData; cover?: GalleryPhoto; count: number }) {
+function Hero({ data, cover, count, matches }: { data: ClientGalleryData; cover?: GalleryPhoto; count: number; matches: number | null }) {
   const [loaded, setLoaded] = useState(false);
+  const { img } = useUrls();
   return (
     <header className="relative flex min-h-[72vh] items-end overflow-hidden bg-ink text-paper sm:min-h-[86vh]">
       {cover && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={`/api/img/${cover.id}/preview`}
+          src={img(cover.id, "preview")}
           alt=""
           ref={(el) => {
             if (el?.complete) setLoaded(true);
@@ -236,12 +276,71 @@ function Hero({ data, cover, count }: { data: ClientGalleryData; cover?: Gallery
         <p className="eyebrow animate-rise text-paper/80">{data.studioName}</p>
         <h1 className="animate-rise mt-4 max-w-4xl font-serif text-5xl leading-[1.02] tracking-tight sm:text-7xl">{data.title}</h1>
         <div className="animate-rise mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-paper/80">
-          {data.clientName && <span>For {data.clientName}</span>}
-          <span>{count} photograph{count === 1 ? "" : "s"}</span>
+          {matches !== null ? (
+            <span className="text-paper">
+              {data.guest?.name ? `${data.guest.name.split(" ")[0]}, w` : "W"}e found {matches} photo{matches === 1 ? "" : "s"} of you
+            </span>
+          ) : (
+            <>
+              {data.clientName && <span>For {data.clientName}</span>}
+              <span>{count} photograph{count === 1 ? "" : "s"}</span>
+            </>
+          )}
           <a href="#photos" className="rounded-full border border-paper/40 px-4 py-1.5 text-paper transition hover:bg-paper hover:text-ink">View gallery ↓</a>
         </div>
       </div>
     </header>
+  );
+}
+
+function NoMatches({
+  hasEmail,
+  retakeHref,
+  canBrowse,
+  onBrowse,
+}: {
+  hasEmail: boolean;
+  retakeHref: string | null;
+  canBrowse: boolean;
+  onBrowse: () => void;
+}) {
+  return (
+    <div className="mx-auto max-w-md py-20 text-center">
+      <p className="font-serif text-3xl">We haven&apos;t found you yet</p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        Photos may still be uploading or being scanned. New photos are checked against your selfie automatically
+        {hasEmail ? ", and we'll email you when we find you." : ". Keep this link to check back."}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        {retakeHref && <a className="btn-ghost btn-sm" href={retakeHref}>Try another selfie</a>}
+        {canBrowse && <button className="btn-primary btn-sm" onClick={onBrowse}>Browse all photos</button>}
+      </div>
+      <p className="mt-6 text-xs text-ink-mute">Tip: a well-lit, front-facing selfie without sunglasses works best.</p>
+    </div>
+  );
+}
+
+function ForgetMe({ token }: { token: string }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className="mt-6 text-xs text-ink-mute underline-offset-4 hover:text-ink hover:underline"
+      disabled={busy}
+      onClick={async () => {
+        if (!confirm("Delete your face data and this link? You won't be able to open these results again.")) return;
+        setBusy(true);
+        try {
+          await api(`/api/me/${token}`, { method: "DELETE" });
+          window.location.href = "/me/deleted";
+        } catch (e) {
+          toast((e as Error).message, "error");
+          setBusy(false);
+        }
+      }}
+    >
+      Delete my face data
+    </button>
   );
 }
 
@@ -269,6 +368,7 @@ function Grid({
   onBuy?: (p: GalleryPhoto) => void;
   downloadHref?: (p: GalleryPhoto) => string;
 }) {
+  const { img } = useUrls();
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [dpr, setDpr] = useState(1);
@@ -300,7 +400,7 @@ function Grid({
               return (
                 <figure key={p.id} className="group relative shrink-0 overflow-hidden bg-paper-deep" style={{ width: p.w, height: p.h }}>
                   <button className="block h-full w-full" onClick={() => onOpen(indexById.get(p.id)!)} aria-label={`Open ${p.filename}`}>
-                    <Img src={`/api/img/${p.id}/${variant}`} alt={p.filename} />
+                    <Img src={img(p.id, variant)} alt={p.filename} />
                   </button>
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
                   <div className="absolute bottom-2 right-2 flex gap-1.5">

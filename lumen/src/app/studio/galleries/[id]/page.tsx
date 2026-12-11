@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
+import QRCode from "qrcode";
 import { GalleryManager, type ManagerData } from "@/components/studio/GalleryManager";
 import { isExpired } from "@/lib/access";
 import { requireStudioPage } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { faceEngineAvailable } from "@/lib/faces/engine";
 import { appUrl, currency } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +21,18 @@ export default async function GalleryPage({ params }: { params: { id: string } }
   });
   if (!g) notFound();
 
-  const visitors = await db.favorite.groupBy({ by: ["visitorId"], where: { galleryId: g.id } });
+  const [visitors, scan, guests, faces, engineOk] = await Promise.all([
+    db.favorite.groupBy({ by: ["visitorId"], where: { galleryId: g.id } }),
+    db.photo.groupBy({ by: ["faceStatus"], where: { galleryId: g.id }, _count: true }),
+    db.guest.findMany({
+      where: { galleryId: g.id },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, name: true, email: true, createdAt: true, lastViewedAt: true, _count: { select: { matches: true } } },
+    }),
+    db.face.count({ where: { galleryId: g.id } }),
+    g.faceSearch ? faceEngineAvailable() : Promise.resolve(true),
+  ]);
+  const eventUrl = g.faceSearch && g.guestToken ? `${appUrl()}/e/${g.guestToken}` : null;
 
   const data: ManagerData = {
     gallery: {
@@ -36,6 +49,8 @@ export default async function GalleryPage({ params }: { params: { id: string } }
       downloadPrice: g.downloadPrice,
       watermark: g.watermark,
       coverPhotoId: g.coverPhotoId,
+      faceSearch: g.faceSearch,
+      guestAccess: g.guestAccess,
     },
     shareUrl: `${appUrl()}/g/${g.slug}`,
     currency: currency(),
@@ -70,6 +85,22 @@ export default async function GalleryPage({ params }: { params: { id: string } }
       galleryId: g.id,
       items: o.items.map((i) => ({ id: i.id, label: i.label, kind: i.kind, quantity: i.quantity, unitCents: i.unitCents, photoId: i.photoId })),
     })),
+    guests: {
+      enabled: g.faceSearch,
+      eventUrl,
+      qrSvg: eventUrl ? await QRCode.toString(eventUrl, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#1B1A18", light: "#FFFFFF" } }) : null,
+      engineAvailable: engineOk,
+      scan: Object.fromEntries(scan.map((s) => [s.faceStatus, s._count])),
+      faces,
+      list: guests.map((x) => ({
+        id: x.id,
+        name: x.name,
+        email: x.email,
+        matches: x._count.matches,
+        createdAt: x.createdAt.toISOString(),
+        lastViewedAt: x.lastViewedAt?.toISOString() ?? null,
+      })),
+    },
   };
 
   return <GalleryManager data={data} />;

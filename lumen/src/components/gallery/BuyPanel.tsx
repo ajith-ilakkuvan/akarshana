@@ -5,6 +5,7 @@ import { CloseIcon } from "@/components/Icons";
 import { FEATURES } from "@/lib/config";
 import { formatMoney } from "@/lib/money";
 import type { CartItem } from "./Cart";
+import { useUrls } from "./urls";
 import type { GalleryPhoto, Product } from "./ClientGallery";
 
 export function BuyPanel({
@@ -24,6 +25,7 @@ export function BuyPanel({
   onClose: () => void;
   onAdd: (items: CartItem[]) => void;
 }) {
+  const { img } = useUrls();
   const [download, setDownload] = useState(downloadPrice !== null && !inCartDownload);
   const [qty, setQty] = useState<Record<string, number>>({});
 
@@ -50,7 +52,7 @@ export function BuyPanel({
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-paper shadow-2xl animate-rise sm:rounded-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={FEATURES.prints ? "Buy or order prints" : "Buy download"}>
         <div className="flex gap-4 border-b border-line p-5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/img/${photo.id}/thumb`} alt="" className="h-20 w-20 rounded object-cover" />
+          <img src={img(photo.id, "thumb")} alt="" className="h-20 w-20 rounded object-cover" />
           <div className="min-w-0 flex-1">
             <p className="eyebrow">{FEATURES.prints ? "Buy / order prints" : "Buy download"}</p>
             <p className="mt-1 truncate font-serif text-xl">{photo.filename}</p>

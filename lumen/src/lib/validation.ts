@@ -38,6 +38,8 @@ export const galleryCreateSchema = z.object({
   watermark: z.boolean().default(false),
   published: z.boolean().default(false),
   expiresAt: expirySchema,
+  faceSearch: z.boolean().default(false),
+  guestAccess: z.enum(["MATCHES_ONLY", "FULL_GALLERY"]).default("MATCHES_ONLY"),
 });
 
 export const galleryUpdateSchema = z
@@ -54,6 +56,8 @@ export const galleryUpdateSchema = z
     published: z.boolean(),
     expiresAt: expirySchema,
     coverPhotoId: z.string().max(40).nullable(),
+    faceSearch: z.boolean(),
+    guestAccess: z.enum(["MATCHES_ONLY", "FULL_GALLERY"]),
   })
   .partial();
 
@@ -85,6 +89,12 @@ export const cartItemSchema = z.object({
   kind: z.enum(["DOWNLOAD", "PRINT"]),
   productId: z.string().max(40).optional(),
   quantity: z.number().int().min(1).max(99).default(1),
+});
+
+export const guestRegisterSchema = z.object({
+  name: trimmed(120).default(""),
+  email: z.union([z.literal(""), emailSchema]).default(""),
+  consent: z.literal("yes", { message: "Please agree to the face search notice to continue." }),
 });
 
 export const checkoutSchema = z.object({
