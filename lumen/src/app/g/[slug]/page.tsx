@@ -3,6 +3,7 @@ import { ClientGallery, type ClientGalleryData } from "@/components/gallery/Clie
 import { PinGate } from "@/components/gallery/PinGate";
 import { StatusScreen } from "@/components/StatusScreen";
 import { resolveGalleryBySlug } from "@/lib/access";
+import { FEATURES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { currency } from "@/lib/env";
 import { formatDate } from "@/lib/format";
@@ -55,11 +56,13 @@ export default async function GalleryPage({ params }: Props) {
       select: { id: true, filename: true, width: true, height: true },
     }),
     visitorId ? db.favorite.findMany({ where: { galleryId: gallery.id, visitorId }, select: { photoId: true } }) : [],
-    db.printProduct.findMany({
-      where: { studioId: gallery.studioId, active: true },
-      orderBy: { priceCents: "asc" },
-      select: { id: true, name: true, priceCents: true },
-    }),
+    FEATURES.prints
+      ? db.printProduct.findMany({
+          where: { studioId: gallery.studioId, active: true },
+          orderBy: { priceCents: "asc" },
+          select: { id: true, name: true, priceCents: true },
+        })
+      : [],
   ]);
 
   const data: ClientGalleryData = {

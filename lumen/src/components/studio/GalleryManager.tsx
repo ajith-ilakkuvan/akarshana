@@ -6,6 +6,7 @@ import { useState } from "react";
 import { HeartIcon, StarIcon, TrashIcon } from "@/components/Icons";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
+import { FEATURES } from "@/lib/config";
 import { formatBytes, formatDate, plural, POLICY_LABEL } from "@/lib/format";
 import { GalleryForm, type GalleryFormValues } from "./GalleryForm";
 import { OrdersList, type OrderRow } from "./OrdersList";
@@ -250,7 +251,7 @@ function SettingsTab({ data }: { data: ManagerData }) {
         <div className="card p-5 text-sm text-ink-soft">
           <p className="font-medium text-ink">How downloads work</p>
           <ul className="mt-2 list-disc space-y-1 pl-4">
-            <li><b>None</b>: clients can view and order prints only.</li>
+            <li><b>None</b>: clients can view{FEATURES.prints ? " and order prints" : ""} only.</li>
             <li><b>Web size</b>: free 2048px JPEGs.</li>
             <li><b>Full resolution</b>: free untouched originals.</li>
             <li><b>Paid</b>: clients buy each photo; it unlocks on their order page.</li>

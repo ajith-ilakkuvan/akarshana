@@ -1,6 +1,8 @@
 # Lumen
 
-Photo delivery and sales for photo studios. Studios upload a shoot into a gallery and share a private link. Clients view, favorite, send a selection back, download, and buy prints or downloads.
+Photo delivery and sales for photo studios. Studios upload a shoot into a gallery and share a private link. Clients view, favorite, send a selection back, download, and buy downloads.
+
+> **Prints are switched off for now.** `FEATURES.prints` in `src/lib/config.ts` is `false`. The price list, print options and print fulfilment are hidden, and checkout rejects print items. The data model and code are still there; set the flag to `true` to bring them back.
 
 The product name lives in one place, `APP_NAME` in `src/lib/config.ts`.
 
@@ -21,7 +23,7 @@ Demo login: **demo@lumen.test / demo1234**.
 
 The seed creates two galleries:
 
-- `/g/aria-dev-wedding-demo`: PIN `1234`, watermarked, paid downloads, with prints.
+- `/g/aria-dev-wedding-demo`: PIN `1234`, watermarked, paid downloads.
 - `/g/hollis-family-demo`: no PIN, free web-size downloads.
 
 **Without Docker:** set `STORAGE_DRIVER=local` (files go to `./storage`) and point `DATABASE_URL` at any Postgres 14+.
@@ -32,11 +34,10 @@ Other scripts: `npm run typecheck`, `npm run build`, `npm start`, `npm run servi
 
 1. Sign up at `/signup` and create a gallery. Set a PIN, pick **Paid** downloads and turn on **Published**.
 2. Drag photos onto the upload area. They upload three at a time, each with its own progress bar.
-3. In **Settings**, add a print product such as "8×10 print, 25.00".
-4. Copy the share link and open it in a private window. Enter the PIN, heart a few photos, then choose **Send selection**.
-5. Open a photo, choose the bag icon, add a print and/or the download, open **Cart** and check out.
-6. With no Stripe key, you land on the built-in **test checkout**. Choose **Pay (test)** to get to `/order/<token>`, where you can download the full-resolution original.
-7. Back in the studio, the gallery's **Selections** and **Orders** tabs (and `/studio/orders`) show what came in. Choose **Mark fulfilled** when the order is done.
+3. Copy the share link and open it in a private window. Enter the PIN, heart a few photos, then choose **Send selection**.
+4. Open a photo, choose the bag icon (**Buy download**), add it to the cart, open **Cart** and check out.
+5. With no Stripe key, you land on the built-in **test checkout**. Choose **Pay (test)** to get to `/order/<token>`, where you can download the full-resolution original.
+6. Back in the studio, the gallery's **Selections** and **Orders** tabs (and `/studio/orders`) show what came in.
 
 ## Environment variables
 
@@ -151,7 +152,7 @@ On top of that:
 - **sharp 0.35 and archiver 8**, rather than older majors, for the libvips and other security fixes. archiver 8 is ESM-only and its dependency `readdir-glob` has an `exports` map that webpack rejects. Because of that, archiver runs as a server external and has a small local type declaration in `src/types/archiver.d.ts`.
 - **zod 4**, which fixes a memory-exhaustion advisory in zod 3.
 - **PINs** are stored in plain text so the studio can see and resend them. They are gallery passcodes, not account passwords.
-- **Downloads after purchase:** buying a print of a photo also unlocks that photo's full-resolution download on the order page.
+- **Prints are off for now** (`FEATURES.prints = false`). With prints off, paid orders are complete as soon as they are paid, so **Mark fulfilled** only appears on orders that contain print items. When prints are on, buying a print of a photo also unlocks that photo's full-resolution download on the order page.
 - **Purchased photos can't be deleted on their own,** so buyers keep their downloads. Deleting the whole gallery deletes its orders too, as the brief's cascade rule requires.
 - **Photo order:** the uploader sorts each batch by filename and reserves a block of positions (`Gallery.photoSeq`). Photos keep that order even though three upload in parallel.
 - **Studio owners** see clean, unwatermarked images and can open their own unpublished or PIN-protected galleries. A banner marks it as a preview.
@@ -164,7 +165,7 @@ On top of that:
 - Upgrade to Next.js 15/16.
 - Direct-to-S3 presigned uploads, with derivative processing in a background worker.
 - CDN delivery and precomputed watermarked derivatives, with cache invalidation on settings change.
-- Print-lab API integration for automatic fulfilment.
+- Turn the print store back on (`FEATURES.prints`), then add print-lab API integration for automatic fulfilment.
 - Custom domains and per-studio branding (logo, colours, fonts).
 - Email notifications: share links, selections received, order receipts.
 - Team seats and roles.

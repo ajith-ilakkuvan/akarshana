@@ -1,6 +1,7 @@
 import { ProductsEditor } from "@/components/studio/ProductsEditor";
 import { StudioSettingsForm } from "@/components/studio/StudioSettingsForm";
 import { requireStudioPage } from "@/lib/auth";
+import { FEATURES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { currency } from "@/lib/env";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const studio = await requireStudioPage();
-  const products = await db.printProduct.findMany({ where: { studioId: studio.id }, orderBy: [{ priceCents: "asc" }, { createdAt: "asc" }] });
+  const products = !FEATURES.prints ? [] : await db.printProduct.findMany({ where: { studioId: studio.id }, orderBy: [{ priceCents: "asc" }, { createdAt: "asc" }] });
   return (
     <div className="space-y-12">
       <div>
@@ -25,6 +26,7 @@ export default async function SettingsPage() {
           <StudioSettingsForm initial={{ name: studio.name, watermarkText: studio.watermarkText }} email={studio.email} />
         </div>
       </section>
+      {FEATURES.prints && (
       <section className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <div>
           <h2 className="font-serif text-2xl">Price list</h2>
@@ -35,6 +37,7 @@ export default async function SettingsPage() {
           products={products.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, active: p.active }))}
         />
       </section>
+      )}
     </div>
   );
 }

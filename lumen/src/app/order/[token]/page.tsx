@@ -25,6 +25,7 @@ export default async function OrderPage({ params }: { params: { token: string } 
     );
   }
 
+  const hasPrints = order.items.some((i) => i.kind === "PRINT");
   const paid = order.status === "PAID" || order.status === "FULFILLED";
   const photos = Array.from(new Map(order.items.map((i) => [i.photo.id, i.photo])).values());
 
@@ -45,8 +46,8 @@ export default async function OrderPage({ params }: { params: { token: string } 
           </h1>
           <p className="mt-3 text-ink-soft">
             {order.status === "PENDING" && "This usually takes a few seconds. This page refreshes by itself."}
-            {order.status === "PAID" && <>Your photos are ready below. The studio will prepare any prints. Bookmark this page — it&apos;s your private link to these downloads.</>}
-            {order.status === "FULFILLED" && "The studio has fulfilled your prints. Your downloads stay available here."}
+            {order.status === "PAID" && <>Your photos are ready below.{hasPrints && " The studio will prepare your prints."} Bookmark this page — it&apos;s your private link to these downloads.</>}
+            {order.status === "FULFILLED" && (hasPrints ? "The studio has fulfilled your prints. " : "") + "Your downloads stay available here."}
             {order.status === "CANCELLED" && "No downloads are available for this order. Contact the studio if this is unexpected."}
           </p>
           {order.status === "PENDING" && <AutoRefresh seconds={3} />}

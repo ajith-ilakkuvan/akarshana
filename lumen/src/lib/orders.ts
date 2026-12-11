@@ -1,5 +1,6 @@
 import type { Gallery, Prisma } from "@prisma/client";
 import { z } from "zod";
+import { FEATURES } from "./config";
 import { db } from "./db";
 import { appUrl, currency, mockCheckoutEnabled } from "./env";
 import { HttpError, withExtension } from "./http";
@@ -44,6 +45,7 @@ export async function createOrder(gallery: Gallery, input: CheckoutInput) {
         label: `Digital download · ${withExtension(photo.filename, "")}`,
       });
     } else {
+      if (!FEATURES.prints) throw new HttpError(400, "Prints aren't available right now.");
       const product = item.productId ? productById.get(item.productId) : undefined;
       if (!product) throw new HttpError(400, "A print option in your cart is no longer available.");
       const key = `${photo.id}:${product.id}`;

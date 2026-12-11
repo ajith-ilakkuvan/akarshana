@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CloseIcon } from "@/components/Icons";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
+import { FEATURES } from "@/lib/config";
 import { formatMoney } from "@/lib/money";
 import type { GalleryPhoto, Product } from "./ClientGallery";
 
@@ -129,7 +130,7 @@ export function CartDrawer({
         {lines.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
             <p className="font-serif text-xl">Your cart is empty</p>
-            <p className="mt-2 text-sm text-ink-soft">Open any photo and choose “Buy / order prints”.</p>
+            <p className="mt-2 text-sm text-ink-soft">Open any photo and choose “{FEATURES.prints ? "Buy / order prints" : "Buy download"}”.</p>
           </div>
         ) : (
           <>
@@ -169,7 +170,7 @@ export function CartDrawer({
               </div>
               {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
               <button className="btn-accent w-full py-3" disabled={busy}>{busy ? "Starting checkout…" : "Checkout"}</button>
-              <p className="text-center text-[11px] text-ink-mute">Final prices are confirmed at checkout. Prints are fulfilled by the studio.</p>
+              <p className="text-center text-[11px] text-ink-mute">Final prices are confirmed at checkout.{FEATURES.prints && " Prints are fulfilled by the studio."}</p>
             </form>
           </>
         )}

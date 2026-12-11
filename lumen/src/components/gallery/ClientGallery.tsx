@@ -4,6 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BagIcon, DownloadIcon, HeartIcon } from "@/components/Icons";
 import { useToast } from "@/components/Toast";
+import { FEATURES } from "@/lib/config";
+
+const BUY_LABEL = FEATURES.prints ? "Buy or order prints" : "Buy download";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { CartDrawer, useCart, type CartItem } from "./Cart";
@@ -307,7 +310,7 @@ function Grid({
                       </a>
                     )}
                     {onBuy && (
-                      <button onClick={() => onBuy(p)} aria-label="Buy or order prints" title="Buy / order prints" className="rounded-full bg-white/90 p-2 text-ink opacity-0 shadow-sm transition hover:bg-white group-hover:opacity-100 focus:opacity-100">
+                      <button onClick={() => onBuy(p)} aria-label={BUY_LABEL} title={BUY_LABEL} className="rounded-full bg-white/90 p-2 text-ink opacity-0 shadow-sm transition hover:bg-white group-hover:opacity-100 focus:opacity-100">
                         <BagIcon className="h-4 w-4" />
                       </button>
                     )}

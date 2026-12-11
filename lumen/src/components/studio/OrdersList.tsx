@@ -52,7 +52,7 @@ export function OrdersList({ orders, showGallery = false }: { orders: OrderRow[]
     return (
       <div className="card px-6 py-14 text-center">
         <p className="font-serif text-xl">No orders yet</p>
-        <p className="mt-2 text-sm text-ink-soft">Print and download purchases from your galleries appear here.</p>
+        <p className="mt-2 text-sm text-ink-soft">Purchases from your galleries appear here.</p>
       </div>
     );
   }
@@ -89,7 +89,7 @@ export function OrdersList({ orders, showGallery = false }: { orders: OrderRow[]
               ))}
             </ul>
             <div className="flex shrink-0 flex-row items-start gap-2 sm:flex-col sm:items-end">
-              {o.status === "PAID" && (
+              {o.status === "PAID" && o.items.some((i) => i.kind === "PRINT") && (
                 <button className="btn-primary btn-sm" disabled={busy === o.id} onClick={() => setStatus(o.id, "FULFILLED")}>Mark fulfilled</button>
               )}
               {(o.status === "PENDING" || o.status === "PAID") && (

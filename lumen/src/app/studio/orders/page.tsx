@@ -44,7 +44,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: { sta
     <div>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Print store</p>
+          <p className="eyebrow">Sales</p>
           <h1 className="mt-2 font-serif text-4xl tracking-tight">Orders</h1>
         </div>
         <div className="text-right">

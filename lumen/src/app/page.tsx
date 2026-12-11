@@ -7,7 +7,7 @@ const FEATURES = [
   { n: "01", t: "Deliver", d: "Drag in a whole shoot. Clients get a private, PIN-protected gallery that looks as good as your work." },
   { n: "02", t: "Proof", d: "Clients heart their favourites and send a selection straight back to you. No spreadsheets of file names." },
   { n: "03", t: "Protect", d: "Watermarked previews, expiry dates and per-gallery download rules. Originals are never public." },
-  { n: "04", t: "Sell", d: "Prints and paid downloads with a price list you control. Checkout through Stripe, payouts to you." },
+  { n: "04", t: "Sell", d: "Paid downloads at a price you set per gallery. Checkout through Stripe, payouts to you." },
 ];
 
 export default async function Home() {
@@ -37,7 +37,7 @@ export default async function Home() {
           </h1>
           <p className="animate-rise mt-8 max-w-xl text-lg leading-relaxed text-ink-soft">
             {APP_NAME} turns a folder of photographs into a calm, editorial delivery page — with favourites, proofing,
-            downloads and a print shop built in.
+            downloads and sales built in.
           </p>
           <div className="animate-rise mt-10 flex flex-wrap gap-3">
             <Link href="/signup" className="btn-accent px-6 py-3 text-[15px]">Create your studio</Link>

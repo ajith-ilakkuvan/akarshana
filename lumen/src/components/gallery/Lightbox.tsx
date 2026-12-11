@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BagIcon, ChevronIcon, CloseIcon, DownloadIcon, HeartIcon } from "@/components/Icons";
+import { FEATURES } from "@/lib/config";
 import type { GalleryPhoto } from "./ClientGallery";
+
+const BUY_LABEL = FEATURES.prints ? "Buy or order prints" : "Buy download";
 
 export function Lightbox({
   photos,
@@ -86,7 +89,7 @@ export function Lightbox({
           <a className={btn} href={downloadHref(photo)} aria-label="Download" title="Download"><DownloadIcon /></a>
         )}
         {onBuy && (
-          <button className={btn} onClick={() => onBuy(photo)} aria-label="Buy or order prints" title="Buy / order prints"><BagIcon /></button>
+          <button className={btn} onClick={() => onBuy(photo)} aria-label={BUY_LABEL} title={BUY_LABEL}><BagIcon /></button>
         )}
         <button className={btn} onClick={onClose} aria-label="Close" title="Close (Esc)"><CloseIcon /></button>
       </div>
