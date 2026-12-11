@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DownloadPolicy {
+  NONE
+  WEB
+  FULL
+  PAID
+}
+
+/// What a guest who registered their face may see.
+enum GuestAccess {
+  MATCHES_ONLY // only photos they appear in
+  FULL_GALLERY // their photos first, plus the whole gallery
+}
+
+/// Face indexing state of a photo. NONE = face search is off for the gallery.
+enum FaceStatus {
+  NONE
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FULFILLED
+  CANCELLED
+}
+
+enum OrderItemKind {
+  DOWNLOAD
+  PRINT
+}
+
+model Studio {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  slug          String         @unique
+  watermarkText String         @default("")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  galleries     Gallery[]
+  products      PrintProduct[]
+}
+
+model Gallery {
+  id             String         @id @default(cuid())
+  studioId       String
+  studio         Studio         @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  title          String
+  slug           String         @unique
+  clientName     String         @default("")
+  clientEmail    String         @default("")
+  pin            String?
+  downloadPolicy DownloadPolicy @default(WEB)
+  downloadPrice  Int            @default(0) // cents, used when downloadPolicy = PAID
+  watermark      Boolean        @default(false)
+  published      Boolean        @default(false)
+  expiresAt      DateTime?
+  coverPhotoId   String?
+  photoSeq       Int            @default(0) // next upload position, reserved atomically
+  faceSearch     Boolean        @default(false)
+  guestAccess    GuestAccess    @default(MATCHES_ONLY)
+  guestToken     String?        @unique // the QR / event link; regenerate to revoke
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  photos         Photo[]
+  favorites      Favorite[]
+  submissions    Submission[]
+  orders         Order[]
+  faces          Face[]
+  guests         Guest[]
+
+  @@index([studioId])
+}
+
+model Photo {
+  id         String      @id @default(cuid())
+  galleryId  String
+  gallery    Gallery     @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  filename   String
+  mime       String
+  width      Int
+  height     Int
+  sizeBytes  Int
+  position   Int         @default(0)
+  faceStatus FaceStatus  @default(NONE)
+  faceAt     DateTime? // when faceStatus last changed (stale PROCESSING is retried)
+  createdAt  DateTime    @default(now())
+  favorites  Favorite[]
+  orderItems OrderItem[]
+  faces      Face[]
+  matches    GuestMatch[]
+
+  @@index([galleryId, position])
+  @@index([faceStatus, faceAt])
+}
+
+/// A face found in a photo: a 128-number template, never an image.
+model Face {
+  id         String  @id @default(cuid())
+  galleryId  String
+  gallery    Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  photoId    String
+  photo      Photo   @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  descriptor Float[]
+  // Box as fractions of the image size, for future cropping / UI.
+  x          Float
+  y          Float
+  w          Float
+  h          Float
+  score      Float
+
+  @@index([galleryId])
+  @@index([photoId])
+}
+
+/// A person who scanned the event QR code and registered a selfie.
+/// The selfie itself is never stored, only its face template.
+model Guest {
+  id           String       @id @default(cuid())
+  galleryId    String
+  gallery      Gallery      @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  token        String       @unique // their private results link
+  name         String       @default("")
+  email        String       @default("")
+  descriptor   Float[]
+  consentAt    DateTime
+  lastViewedAt DateTime?
+  createdAt    DateTime     @default(now())
+  matches      GuestMatch[]
+
+  @@index([galleryId])
+}
+
+model GuestMatch {
+  guestId   String
+  guest     Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  photoId   String
+  photo     Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  distance  Float
+  notified  Boolean  @default(false) // included in an email yet?
+  createdAt DateTime @default(now())
+
+  @@id([guestId, photoId])
+  @@index([photoId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  galleryId String
+  gallery   Gallery  @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  photoId   String
+  photo     Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  visitorId String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([photoId, visitorId])
+  @@index([galleryId, visitorId])
+}
+
+model Submission {
+  id        String   @id @default(cuid())
+  galleryId String
+  gallery   Gallery  @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  visitorId String
+  name      String
+  email     String
+  message   String   @default("")
+  photoIds  String[]
+  createdAt DateTime @default(now())
+
+  @@index([galleryId])
+}
+
+model PrintProduct {
+  id         String      @id @default(cuid())
+  studioId   String
+  studio     Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  name       String
+  priceCents Int
+  active     Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  orderItems OrderItem[]
+
+  @@index([studioId])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  galleryId       String
+  gallery         Gallery     @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  token           String      @unique
+  customerName    String
+  customerEmail   String
+  status          OrderStatus @default(PENDING)
+  totalCents      Int
+  currency        String      @default("usd")
+  stripeSessionId String?     @unique
+  paidAt          DateTime?
+  fulfilledAt     DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  items           OrderItem[]
+
+  @@index([galleryId, status])
+}
+
+model OrderItem {
+  id        String        @id @default(cuid())
+  orderId   String
+  order     Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  photoId   String
+  // NoAction: a purchased photo cannot be deleted on its own (the buyer keeps
+  // access). Deleting a gallery removes its orders first (see the gallery DELETE route).
+  photo     Photo         @relation(fields: [photoId], references: [id], onDelete: NoAction)
+  kind      OrderItemKind
+  productId String?
+  product   PrintProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  quantity  Int           @default(1)
+  unitCents Int
+  label     String
+
+  @@index([orderId])
+}

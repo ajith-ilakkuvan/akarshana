@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lumen
+      POSTGRES_PASSWORD: lumen
+      POSTGRES_DB: lumen
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lumen -d lumen"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Upstream MinIO stopped publishing container images in 2025, so this uses
+  # Chainguard's maintained build of the same MinIO server.
+  minio:
+    image: chainguard/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    user: "0:0" # so the named volume is writable
+    environment:
+      MINIO_ROOT_USER: lumen
+      MINIO_ROOT_PASSWORD: lumen-dev-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      # The image has no curl, grep or mc; probe the health endpoint in pure bash.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r line <&3 && [[ $$line == *' 200 '* ]]"
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # One-shot container that creates the private bucket, then exits.
+  minio-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: lumen
+      AWS_SECRET_ACCESS_KEY: lumen-dev-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        aws --endpoint-url http://minio:9000 s3api head-bucket --bucket lumen 2>/dev/null
+        || aws --endpoint-url http://minio:9000 s3 mb s3://lumen;
+        echo "bucket ready"
+
+volumes:
+  pgdata:
+  miniodata:
