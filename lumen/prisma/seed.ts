@@ -92,7 +92,11 @@ async function main() {
   const existing = await db.studio.findUnique({ where: { email: EMAIL }, include: { galleries: { select: { id: true } } } });
   if (existing) {
     for (const g of existing.galleries) await storage().deletePrefix(keys.galleryPrefix(g.id));
-    await db.studio.delete({ where: { id: existing.id } });
+    // Orders first: their items guard purchased photos (see the gallery DELETE route).
+    await db.$transaction([
+      db.order.deleteMany({ where: { gallery: { studioId: existing.id } } }),
+      db.studio.delete({ where: { id: existing.id } }),
+    ]);
     console.log("Removed previous demo studio");
   }
 

@@ -16,7 +16,8 @@ export default async function StudioHome() {
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { photos: true, favorites: true, submissions: true } },
-      orders: { where: { status: { in: ["PAID", "FULFILLED"] } }, select: { totalCents: true, status: true } },
+      // Only paid orders with prints need the studio to do anything.
+      orders: { where: { status: "PAID", items: { some: { kind: "PRINT" } } }, select: { id: true } },
     },
   });
 
@@ -42,7 +43,7 @@ export default async function StudioHome() {
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {galleries.map((g) => {
             const expired = isExpired(g);
-            const toFulfil = g.orders.filter((o) => o.status === "PAID").length;
+            const toFulfil = g.orders.length;
             return (
               <li key={g.id}>
                 <Link href={`/studio/galleries/${g.id}`} className="group block">
